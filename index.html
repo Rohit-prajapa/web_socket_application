@@ -1,0 +1,294 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Chat App</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #0f172a;
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 500px;
+            height: 650px;
+            background: #1e293b;
+            border-radius: 15px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .chat-header {
+            background: #2563eb;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h2 {
+            font-size: 20px;
+        }
+
+        .status {
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            background: #ef4444;
+            border-radius: 50%;
+        }
+
+        .status-dot.connected {
+            background: #22c55e;
+        }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 12px 15px;
+            border-radius: 12px;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .sent {
+            background: #2563eb;
+            align-self: flex-end;
+            border-bottom-right-radius: 3px;
+        }
+
+        .received {
+            background: #334155;
+            align-self: flex-start;
+            border-bottom-left-radius: 3px;
+        }
+
+        .message small {
+            display: block;
+            margin-top: 6px;
+            font-size: 10px;
+            color: #cbd5e1;
+            text-align: right;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+            padding: 15px;
+            background: #0f172a;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 13px;
+            border: none;
+            outline: none;
+            border-radius: 8px;
+            background: #334155;
+            color: white;
+            font-size: 14px;
+        }
+
+        .chat-input input::placeholder {
+            color: #94a3b8;
+        }
+
+        .chat-input button {
+            background: #2563eb;
+            border: none;
+            color: white;
+            padding: 0 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .chat-input button:hover {
+            background: #1d4ed8;
+        }
+
+        .chat-input button:disabled {
+            background: #475569;
+            cursor: not-allowed;
+        }
+
+        .system-message {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 12px;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="chat-container">
+
+        <div class="chat-header">
+            <h2>💬 Real-Time Chat</h2>
+
+            <div class="status">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="system-message">
+                Welcome to the WebSocket Chat!
+            </div>
+        </div>
+
+        <div class="chat-input">
+            <input
+                type="text"
+                id="messageInput"
+                placeholder="Type your message..."
+                autocomplete="off"
+            >
+
+            <button id="sendButton" onclick="sendMessage()" disabled>
+                Send
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const { port, protocol, hostname } = window.location;
+
+        const wsProtocol = protocol === 'https:' ? 'wss:' : 'ws:';
+
+        const connection = new WebSocket(
+            `${wsProtocol}//${hostname}:${port}`
+        );
+
+        const messageInput = document.getElementById('messageInput');
+        const chatMessages = document.getElementById('chatMessages');
+        const sendButton = document.getElementById('sendButton');
+        const statusText = document.getElementById('statusText');
+        const statusDot = document.getElementById('statusDot');
+
+        // WebSocket connection established
+        connection.onopen = () => {
+            console.log('WebSocket connection established');
+
+            statusText.textContent = 'Connected';
+            statusDot.classList.add('connected');
+            sendButton.disabled = false;
+        };
+
+        // Receive messages from server
+        connection.onmessage = (event) => {
+            console.log('Received:', event.data);
+
+            addMessage(event.data, 'received');
+        };
+
+        // WebSocket connection closed
+        connection.onclose = () => {
+            statusText.textContent = 'Disconnected';
+            statusDot.classList.remove('connected');
+            sendButton.disabled = true;
+
+            addSystemMessage('Connection closed.');
+        };
+
+        // WebSocket error
+        connection.onerror = (error) => {
+            console.error('WebSocket error:', error);
+            statusText.textContent = 'Connection error';
+        };
+
+        // Send message
+        function sendMessage() {
+            const message = messageInput.value.trim();
+
+            if (message === '' || connection.readyState !== WebSocket.OPEN) {
+                return;
+            }
+
+            connection.send(message);
+
+            addMessage(message, 'sent');
+
+            messageInput.value = '';
+            messageInput.focus();
+        }
+
+        // Display message
+        function addMessage(message, type) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', type);
+
+            const textElement = document.createElement('div');
+            textElement.textContent = message;
+
+            const timeElement = document.createElement('small');
+            timeElement.textContent = new Date().toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            messageElement.appendChild(textElement);
+            messageElement.appendChild(timeElement);
+
+            chatMessages.appendChild(messageElement);
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Display system messages
+        function addSystemMessage(message) {
+            const element = document.createElement('div');
+            element.classList.add('system-message');
+            element.textContent = message;
+
+            chatMessages.appendChild(element);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // Send message using Enter key
+        messageInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+    </script>
+
+</body>
+</html>
